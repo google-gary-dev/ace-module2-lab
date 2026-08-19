@@ -58,12 +58,24 @@ export function getUserProfile () {
         if (!code) {
           throw new Error('Username is null')
         }
+        const isSingleQuoted = /^'([^'\\]|\\.)*'$/.test(code)
+        const isDoubleQuoted = /^"([^"\\]|\\.)*"$/.test(code)
+        if (!isSingleQuoted && !isDoubleQuoted) {
+          throw new Error('Unsafe username evaluation blocked: not a valid string literal')
+        }
+        const forbidden = [
+          'process', 'require', 'global', 'exec', 'spawn', 'child_process',
+          'constructor', 'prototype', '__proto__', 'Function', 'eval', 'setTimeout', 'setInterval'
+        ]
+        if (forbidden.some(word => code.toLowerCase().includes(word))) {
+          throw new Error('Unsafe username evaluation blocked: forbidden keywords detected')
+        }
         username = eval(code) // eslint-disable-line no-eval
       } catch (err) {
-        username = '\\' + username
+        username = '\\\\' + username
       }
     } else {
-      username = '\\' + username
+      username = '\\\\' + username
     }
 
     const themeKey = config.get<string>('application.theme') as keyof typeof themes
