@@ -16,7 +16,28 @@ import * as utils from '../lib/utils'
 export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
-      const orderLinesData = body.orderLinesData || ''
+      const orderLinesData = typeof body.orderLinesData === 'string' ? body.orderLinesData : ''
+
+      const blockedChars = ['.', '[', ']', "'", '"', '`', '\\']
+      const hasBlockedChar = blockedChars.some(char => orderLinesData.includes(char))
+
+      const forbiddenKeywords = [
+        'constructor', 'prototype', '__proto__', 'process', 'require',
+        'global', 'globalThis', 'this', 'self', 'window', 'top',
+        'parent', 'frames', 'mainModule', 'Function', 'function',
+        'Object', 'String', 'Array', 'Number', 'Boolean', 'RegExp',
+        'Error', 'Reflect', 'Proxy', 'Symbol', 'eval', 'exec',
+        'spawn', 'child_process', 'import'
+      ]
+      const hasForbiddenKeyword = forbiddenKeywords.some(keyword => 
+        orderLinesData.toLowerCase().includes(keyword.toLowerCase())
+      )
+
+      if (hasBlockedChar || hasForbiddenKeyword) {
+        res.status(400).json({ error: 'Invalid order lines data' })
+        return
+      }
+
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
